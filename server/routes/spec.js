@@ -5,7 +5,7 @@ const { specRange } = require('../spec-range');
 // ---- SPEC master (MstSpec + MstSpecLength): per Part No material text and length SPEC rows ----
 const SPEC_TEXT = { customer: 100, wire: 1000, terminal: 1000, housing: 1000, other: 1000 };
 const SPEC_TYPES = ['Normal', 'First Slot'];
-const SPEC_LINES = 200;   // 22 per page (the OQC record's Length Check), up to 10 pages
+const SPEC_LINES = 660;   // 22 per page (the OQC record's Length Check), up to 30 pages
 // Tolerance as stored: a number gets its sign ("5" -> "-5" / "+5"); anything else is kept as typed
 const tol = (v, sign) => {
   const x = String(v ?? '').trim();
@@ -62,7 +62,7 @@ async function saveSpec(id, r, userId) {
     if (out.dup || !out.rc) { await tx.rollback(); return out; }
     await new sql.Request(tx).input('id', sql.Int, out.newId).query('DELETE FROM MstSpecLength WHERE SpecNo = @id');
     for (const l of r.lengths) {
-      await new sql.Request(tx).input('id', sql.Int, out.newId).input('no', sql.TinyInt, l.no)
+      await new sql.Request(tx).input('id', sql.Int, out.newId).input('no', sql.SmallInt, l.no)
         .input('position', sql.NVarChar(100), l.position).input('spec', sql.NVarChar(100), l.spec)
         .input('minus', sql.NVarChar(20), l.specMinus).input('plus', sql.NVarChar(20), l.specPlus).input('range', sql.NVarChar(30), l.range)
         .query(`INSERT INTO MstSpecLength (SpecNo, [LineNo], Position, Spec, SpecMinus, SpecPlus, [Range])
@@ -95,7 +95,7 @@ async function handleSpec(req, res, session, id) {
     }
     if (req.method === 'POST' && !id || req.method === 'PUT' && id) {
       let body;
-      try { body = await readJson(req); } catch { return sendJson(res, 400, { error: 'Invalid request' }); }
+      try { body = await readJson(req, 500000); } catch { return sendJson(res, 400, { error: 'Invalid request' }); }
       const r = validateSpec(body);
       if (r.error) return sendJson(res, 400, r);
       const out = await saveSpec(id || 0, r, session.id);

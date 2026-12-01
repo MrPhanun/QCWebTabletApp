@@ -8,13 +8,13 @@ function renderSpec(panel) {
   const canAdd = can('spec.add'), canEdit = can('spec.edit'), canDel = can('spec.delete'), canExcel = can('spec.excel');
   // [field, №, Khmer, English] for 1) MATERIAL CHECK
   const MATERIAL = [['wire', '①', 'ខ្សែ', 'Wire'], ['terminal', '②', 'ធឺរមីណល', 'Terminal'], ['housing', '③', 'ហៅស៊ីង', 'Housing'], ['other', '④', 'ផ្សេងៗ', 'Other']];
-  const PER_PAGE = 22, MAX_LINES = 200, MAX_PAGES = Math.ceil(MAX_LINES / PER_PAGE);
+  const PER_PAGE = 22, MAX_PAGES = 30, MAX_LINES = PER_PAGE * MAX_PAGES;   // 660 lines
   const ROWS_STEP = 7;    // rows visible before the list scrolls inside itself
   let rows = [], editId = 0, mode = '';   // mode: '' (closed) | 'new' | 'edit' | 'copy' | 'view'
   // Cells that are only filled in during an inspection show as greyed blanks
   const na = (attrs = '') => `<td class="na" ${attrs}></td>`;
 
-  // Rows № from..from+10 of page p; inputs carry the stored LineNo (p * 22 + №). Lines past 200 can't be used.
+  // Rows № from..from+10 of page p; inputs carry the stored LineNo (p * 22 + №). Lines past MAX_LINES can't be used.
   const lenTable = (p, from) => `<table class="oqc oqc-len">
       <thead>
         <tr><th class="c no" rowspan="2">№</th><th rowspan="2">${bi('ទីតាំងប្រវែង', 'Length Position')}</th>
@@ -199,7 +199,7 @@ function renderSpec(panel) {
   }
   $('scPages').addEventListener('input', e => { if (e.target.id) mirror(); });
   $('scPages').addEventListener('focusout', e => { if (e.target.matches('[data-pos]')) showPositions(e.target.closest('td')); });
-  // All length lines with a Position or SPEC, numbered 1-200 across the pages
+  // All length lines with a Position or SPEC, numbered 1-MAX_LINES across the pages
   const lengthLines = () => readLens().map((l, k) => l && (l.position || l.spec || l.specMinus || l.specPlus) ? { no: k + 1, ...l } : null).filter(Boolean);
 
   $('scAddPage').onclick = () => {

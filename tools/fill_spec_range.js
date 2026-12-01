@@ -12,7 +12,7 @@ const { specRange } = require('../server/spec-range');
     const range = specRange(l.Spec, l.SpecMinus, l.SpecPlus);
     if (!range) empty++;
     if (range === l.Range) continue;
-    await pool.request().input('id', sql.Int, l.SpecNo).input('no', sql.TinyInt, l.LineNo).input('range', sql.NVarChar(30), range)
+    await pool.request().input('id', sql.Int, l.SpecNo).input('no', sql.SmallInt, l.LineNo).input('range', sql.NVarChar(30), range)
       .query('UPDATE MstSpecLength SET [Range] = @range WHERE SpecNo = @id AND [LineNo] = @no');
     changed++;
   }
