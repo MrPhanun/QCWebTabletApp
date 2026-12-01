@@ -61,7 +61,7 @@ function rows(wb, name) {
     if (!specNo && !lineNo) continue;
     const s = bySheetNo.get(specNo);
     if (!s) throw new Error(`MstSpecLength row ${r.number}: SpecNo ${specNo} not in MstSpec sheet`);
-    if (!(Number.isInteger(lineNo) && lineNo >= 1 && lineNo <= 200)) throw new Error(`MstSpecLength row ${r.number}: LineNo ${lineNo} not 1-200`);
+    if (!(Number.isInteger(lineNo) && lineNo >= 1 && lineNo <= 660)) throw new Error(`MstSpecLength row ${r.number}: LineNo ${lineNo} not 1-660`);
     if (s.lines.some(l => l.lineNo === lineNo)) throw new Error(`MstSpecLength row ${r.number}: SpecNo ${specNo} LineNo ${lineNo} repeated`);
     const spec = text(cell(r, 4)), minus = text(cell(r, 5)), plus = text(cell(r, 6));
     s.lines.push({ lineNo, position: text(cell(r, 3)), spec, minus, plus, range: specRange(spec, minus, plus) });
@@ -107,7 +107,7 @@ function rows(wb, name) {
       if (s.lines.length) {
         const req = new sql.Request(tx).input('id', sql.Int, id);
         const values = s.lines.map((l, i) => {
-          req.input(`n${i}`, sql.TinyInt, l.lineNo).input(`p${i}`, sql.NVarChar(100), l.position)
+          req.input(`n${i}`, sql.SmallInt, l.lineNo).input(`p${i}`, sql.NVarChar(100), l.position)
             .input(`s${i}`, sql.NVarChar(100), l.spec).input(`m${i}`, sql.NVarChar(20), l.minus)
             .input(`u${i}`, sql.NVarChar(20), l.plus).input(`r${i}`, sql.NVarChar(30), l.range);
           return `(@id, @n${i}, @p${i}, @s${i}, @m${i}, @u${i}, @r${i})`;
