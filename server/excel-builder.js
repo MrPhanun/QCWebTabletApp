@@ -595,7 +595,7 @@ function addMaterialLines(drawing, d, itemList = []) {
   itemList.forEach(([, en], i) => {
     if (ITEM_ROWS[i] && (d.items || {})[en] === '/') anchors.push(redLine(930 + i, `Not used item ${i + 1}`, `AT${ITEM_ROWS[i]}:AV${ITEM_ROWS[i] + 1}`));
   });
-  // Length Check columns not used (Sample: "/" results after the 1 / 2 / 3 measured): one thin black line over the whole block
+  // Length Check columns not used (Sample: "/" results after the 1 / 2 / 3 / 4 measured): one thin black line over the whole block
   [LEFT, RIGHT].forEach((side, t) => {
     const used = usedSamples(d, (d.lengthResults || [])[t]);
     if (used >= 5) return;
@@ -616,10 +616,10 @@ function addMaterialLines(drawing, d, itemList = []) {
   });
   return anchors.length ? drawing.replace('</xdr:wsDr>', anchors.join('') + '</xdr:wsDr>') : drawing;
 }
-// How many sample columns of a Length Check table are measured: 5, or with Sample the 1 / 2 / 3 chosen on the page
+// How many sample columns of a Length Check table are measured: 5, or with Sample the 1 / 2 / 3 / 4 chosen on the page
 // (sampleCount). Records saved before the count was added had ①②③ only, seen from their ④⑤ results being "/".
 function usedSamples(d, res) {
-  if (d.sample && [1, 2, 3].includes(Number(d.sampleCount))) return Number(d.sampleCount);
+  if (d.sample && [1, 2, 3, 4].includes(Number(d.sampleCount))) return Number(d.sampleCount);
   return Array.isArray(res) && res[3] === '/' && res[4] === '/' ? 3 : 5;
 }
 // The template carries a hidden red line per place (named like "WireResultLine", "LengthLine1"): it is made visible; a template

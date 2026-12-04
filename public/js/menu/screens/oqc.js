@@ -41,8 +41,8 @@ function renderOQC(panel, opts = {}) {
         <span class="oqc-pageno" id="oqcPageInfo" aria-live="polite">Page 1 / 1</span>
         <button class="icon-btn next" id="oqcNext" type="button">${ico('filePlus')}${T('b.addPage')}</button>
         <label class="oqc-sample"><input type="checkbox" id="oqcSample" class="sample-in"><span>Sample</span></label>
-        <div class="oqc-smpn" id="oqcSampleN" role="group" aria-label="Samples measured" hidden>${[1, 2, 3].map(n =>
-          `<button type="button" data-n="${n}" aria-pressed="${n === 3}" title="${n === 1 ? '①' : n === 2 ? '①②' : '①②③'}">${n}</button>`).join('')}</div>
+        <div class="oqc-smpn" id="oqcSampleN" role="group" aria-label="Samples measured" hidden>${[1, 2, 3, 4].map(n =>
+          `<button type="button" data-n="${n}" aria-pressed="${n === 3}" title="${'①②③④'.slice(0, n)}">${n}</button>`).join('')}</div>
         <button class="icon-btn del" id="oqcDelPage" type="button" ${TT('t.removeThisPage')} hidden>${ico('fileMinus')}${T('b.removePage')}</button>
       </div>
       <span class="oqc-rec" id="oqcRec" data-state="new">New</span>
@@ -143,10 +143,10 @@ function renderOQC(panel, opts = {}) {
     table.querySelectorAll('select.len-res').forEach((sel, k) =>
       setRes(sel, k >= used ? '/' : cols[k].bad ? 'NG' : cols[k].missing ? '' : cols[k].checked ? 'OK' : ''));
   }
-  // Sample ticked: only the first 1, 2 or 3 samples are measured (chosen beside the tickbox, 3 by default: ①②③) and the
+  // Sample ticked: only the first 1, 2, 3 or 4 samples are measured (chosen beside the tickbox, 3 by default: ①②③) and the
   // rest are "/". Normal / First Slot (not ticked): all five ①②③④⑤ must be filled.
   // The form's data-sample holds that count ('' = not ticked).
-  const sampleCount = v => [1, 2, 3].includes(Number(v)) ? Number(v) : v ? 3 : 0;   // true (older records) = 3
+  const sampleCount = v => [1, 2, 3, 4].includes(Number(v)) ? Number(v) : v ? 3 : 0;   // true (older records) = 3
   const isSample = table => !!table.closest('form')?.dataset.sample;
   const requiredSamples = table => isSample(table) ? sampleCount(table.closest('form').dataset.sample) : 5;
   // Colour out-of-SPEC and missing samples red; returns per sample column how many samples could be checked / were NG / were left empty
@@ -242,7 +242,7 @@ function renderOQC(panel, opts = {}) {
     const len = e.target.closest('.oqc-len');
     if (len) { checkLength(len); updateTotal(); }
   });
-  // Sample tickbox: the columns after the chosen 1 / 2 / 3 switch between "/" (Sample) and measured (Normal / First Slot)
+  // Sample tickbox: the columns after the chosen 1 / 2 / 3 / 4 switch between "/" (Sample) and measured (Normal / First Slot)
   let smpN = 3;   // count chosen beside the tickbox; kept while it is unticked
   function showSampleN() {
     $('oqcSampleN').hidden = !$('oqcSample').checked;
@@ -509,7 +509,7 @@ function renderOQC(panel, opts = {}) {
   // copies the current one (header, inspection items, material check, footer) with an empty Length Check.
   let pages = [null], cur = 0;
   const fields = root => [...root.querySelectorAll('input, select, textarea')].filter(c => c.type !== 'checkbox');   // the Sample tickbox is kept apart, like Probability
-  const snapshot = () => ({ vals: fields($('oqcForm')).map(c => c.value), prob, sample: $('oqcSample').checked ? smpN : 0 });   // sample: 0 or the count 1-3
+  const snapshot = () => ({ vals: fields($('oqcForm')).map(c => c.value), prob, sample: $('oqcSample').checked ? smpN : 0 });   // sample: 0 or the count 1-4
   // A copy of a page with an empty Length Check (Position, SPEC, samples, results)
   function withoutLengths(snap) {
     const copy = { vals: [...snap.vals], prob: snap.prob, sample: snap.sample };
@@ -698,7 +698,7 @@ function renderOQC(panel, opts = {}) {
       lot: v('input[aria-label="LOT №"]'), qty: v('input[aria-label="QUANTITY"]'), spot: v('input[aria-label="SPOT CHECK"]'),
       probability: pressed ? pressed.dataset.prob : '',
       type: formType,
-      sample: !!root.dataset.sample, sampleCount: sampleCount(root.dataset.sample),   // sampleCount: samples measured (1-3), 0 = not Sample
+      sample: !!root.dataset.sample, sampleCount: sampleCount(root.dataset.sample),   // sampleCount: samples measured (1-4), 0 = not Sample
       items: Object.fromEntries([...root.querySelectorAll('select.res')]
         .filter(x => !x.closest('.oqc-len') && x.getAttribute('aria-label') !== 'Total determination')
         .map(x => [x.getAttribute('aria-label').replace(/ result$/, ''), x.value])),
