@@ -204,11 +204,11 @@ table.oqc tr.sec td { background: rgba(5,150,105,.06); }
 /* Result of each sample column ① .. ⑤: small boxes under the samples */
 .oqc-len td.smp-res { padding: 3px 2px; }
 .oqc-sheet .oqc-len select.len-res { min-width: 0; height: 30px; padding: 0 2px; font-size: 12px; appearance: none; -webkit-appearance: none; text-align-last: center; }
-/* ④⑤ not used: their Result boxes are blank under the line (the Result row's label cell is the first td, so ④ is the 5th) */
-.oqc-len.slashed tr.sec td.smp-res:nth-child(n+5) select { visibility: hidden; }
+/* Columns not used (Sample: after the 1 / 2 / 3 measured, marked .off by slashUnused): their Result boxes are blank under the line */
+.oqc-len.slashed tr.sec td.smp-res.off select { visibility: hidden; }
 .oqc-len svg.slash { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
 .oqc-len svg.slash line { stroke: #475569; stroke-width: 1.6; stroke-linecap: round; }
-.oqc-len.slashed td.smp:nth-child(n+7) input { background: transparent; }
+.oqc-len.slashed td.smp.off input { background: transparent; }
 /* Row without SPEC: blank cells; the box shows again on hover/focus so it can still be typed in */
 .oqc-len tr.nospec input.spec, .oqc-len tr.nospec input.smp, .oqc-len tr.nospec.nopos input[data-pos] { background: transparent; }
 .oqc-len tr.nospec input:hover, .oqc-len tr.nospec input:focus { background: rgba(5,150,105,.05); }
@@ -323,6 +323,11 @@ input.locked:focus, .oqc-sheet input.locked:focus { border-color: transparent; b
 /* Sample tickbox in the OQC sheet header: ticked = only samples ①②③, ④⑤ are "/" */
 .oqc-sample { display: inline-flex; align-items: center; gap: 6px; margin: 0 4px 0 6px; padding: 0 12px; height: 38px; border: 1.5px solid var(--line); border-radius: 999px; background: rgba(255,255,255,.8); font-size: 13px; font-weight: 700; cursor: pointer; }
 .oqc-sample input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent-1, #059669); cursor: pointer; }
+/* Beside the Sample tickbox (shown while it is ticked): how many samples are measured, 1 / 2 / 3 */
+.oqc-smpn { display: inline-flex; gap: 2px; padding: 3px; height: 38px; border: 1.5px solid var(--line); border-radius: 999px; background: rgba(255,255,255,.8); }
+.oqc-smpn[hidden] { display: none; }
+.oqc-smpn button { min-width: 32px; padding: 0 8px; border: 0; border-radius: 999px; background: transparent; color: var(--ink-soft, #475569); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.oqc-smpn button[aria-pressed="true"] { background: var(--accent-1, #059669); color: #fff; }
 
 
 .type-badge.sample { background: #dbeafe; border-color: #93c5fd; color: #1e40af; }

@@ -478,8 +478,8 @@ function fillOqcSheet(sheet, d, itemList, ctx, textBoxes = false) {
   };
   [LEFT, RIGHT].forEach((side, t) => {
     const res = (d.lengthResults || [])[t] || '';
-    // ④⑤ not used (their results are "/"): one diagonal line over the whole ④⑤ block, as on the page
-    const slash = Array.isArray(res) && res[3] === '/' && res[4] === '/';
+    // Columns not used (Sample, their results are "/"): one diagonal line over the whole block, as on the page
+    const used = usedSamples(d, res);
     const posWidth = colsWidth(sheet, side.pos);
     for (let i = 0; i < ROWS; i++) {
       const l = byNo.get(t * ROWS + i + 1);
@@ -493,7 +493,7 @@ function fillOqcSheet(sheet, d, itemList, ctx, textBoxes = false) {
     // ④⑤ "/": the columns and rows stay as they are; the line is a shape over them (see addMaterialLines)
     // Result row: one result under each sample ① .. ⑤ (records saved before that have one result for the whole table)
     side.samples.forEach(([c1, c2]) => centerBox(c1, c2, RESULT_ROW));
-    if (Array.isArray(res)) side.samples.forEach(([c1], k) => set(`${c1}${RESULT_ROW}`, slash && k >= 3 || !res[k] ? '' : { text: String(res[k]), size: ctx.opt.pdfResFont, font: 'Times New Roman' }));   // every result the same size   // ④⑤ "/": the line crosses the Result row instead of a "/" text
+    if (Array.isArray(res)) side.samples.forEach(([c1], k) => set(`${c1}${RESULT_ROW}`, k >= used || !res[k] ? '' : { text: String(res[k]), size: ctx.opt.pdfResFont, font: 'Times New Roman' }));   // every result the same size   // ④⑤ "/": the line crosses the Result row instead of a "/" text
     else set(`${side.samples[0][0]}${RESULT_ROW}`, res);
   });
   // Footer: remarks, total determination, checked by, inspector
@@ -595,13 +595,13 @@ function addMaterialLines(drawing, d, itemList = []) {
   itemList.forEach(([, en], i) => {
     if (ITEM_ROWS[i] && (d.items || {})[en] === '/') anchors.push(redLine(930 + i, `Not used item ${i + 1}`, `AT${ITEM_ROWS[i]}:AV${ITEM_ROWS[i] + 1}`));
   });
-  // Length Check ④⑤ not used ("/" results): one thin black line over the whole ④⑤ block (no thin diagonal under it)
+  // Length Check columns not used (Sample: "/" results after the 1 / 2 / 3 measured): one thin black line over the whole block
   [LEFT, RIGHT].forEach((side, t) => {
-    const res = (d.lengthResults || [])[t];
-    if (!(Array.isArray(res) && res[3] === '/' && res[4] === '/')) return;
+    const used = usedSamples(d, (d.lengthResults || [])[t]);
+    if (used >= 5) return;
     // a table with no length positions at all (usually the right one) gets no line
     if (!(d.lengths || []).some(l => { const n = Number(l.no); return n > t * ROWS && n <= (t + 1) * ROWS; })) return;
-    drawing = showRedLine(drawing, anchors, `LengthLine${t + 1}`, 920 + t, `Not used length ${t + 1}`, `${side.samples[3][0]}${FIRST_LEN_ROW}:${side.samples[4][1]}${RESULT_ROW}`);
+    drawing = showRedLine(drawing, anchors, `LengthLine${t + 1}`, 920 + t, `Not used length ${t + 1}`, `${side.samples[used][0]}${FIRST_LEN_ROW}:${side.samples[4][1]}${RESULT_ROW}`);
   });
   // Length Check with no more length positions: one thin line over the empty rows at the end of each table
   const used = new Set((d.lengths || []).map(l => Number(l.no)));
@@ -610,11 +610,17 @@ function addMaterialLines(drawing, d, itemList = []) {
     while (first > 0 && !used.has(t * ROWS + first)) first--;   // first = number of rows up to the last used one
     if (first >= ROWS) return;
     if (first === 0 && t > 0) return;   // the right table has no data at all: no line over it, only the left table's line
-    // Sample (④⑤ not used, already struck out by their own line): this line covers ① .. ③ only, so the two don't cross
-    const res = (d.lengthResults || [])[t], last = Array.isArray(res) && res[3] === '/' && res[4] === '/' ? 2 : 4;
+    // Sample (the unused columns are already struck out by their own line): this line covers the measured ones only, so the two don't cross
+    const last = usedSamples(d, (d.lengthResults || [])[t]) - 1;
     anchors.push(redLine(940 + t, `No more length ${t + 1}`, `${side.samples[0][0]}${FIRST_LEN_ROW + first}:${side.samples[last][1]}${FIRST_LEN_ROW + ROWS - 1}`));
   });
   return anchors.length ? drawing.replace('</xdr:wsDr>', anchors.join('') + '</xdr:wsDr>') : drawing;
+}
+// How many sample columns of a Length Check table are measured: 5, or with Sample the 1 / 2 / 3 chosen on the page
+// (sampleCount). Records saved before the count was added had ①②③ only, seen from their ④⑤ results being "/".
+function usedSamples(d, res) {
+  if (d.sample && [1, 2, 3].includes(Number(d.sampleCount))) return Number(d.sampleCount);
+  return Array.isArray(res) && res[3] === '/' && res[4] === '/' ? 3 : 5;
 }
 // The template carries a hidden red line per place (named like "WireResultLine", "LengthLine1"): it is made visible; a template
 // without it gets a new line shape (pushed to anchors)

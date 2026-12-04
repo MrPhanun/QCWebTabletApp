@@ -41,6 +41,8 @@ function renderOQC(panel, opts = {}) {
         <span class="oqc-pageno" id="oqcPageInfo" aria-live="polite">Page 1 / 1</span>
         <button class="icon-btn next" id="oqcNext" type="button">${ico('filePlus')}${T('b.addPage')}</button>
         <label class="oqc-sample"><input type="checkbox" id="oqcSample" class="sample-in"><span>Sample</span></label>
+        <div class="oqc-smpn" id="oqcSampleN" role="group" aria-label="Samples measured" hidden>${[1, 2, 3].map(n =>
+          `<button type="button" data-n="${n}" aria-pressed="${n === 3}" title="${n === 1 ? '①' : n === 2 ? '①②' : '①②③'}">${n}</button>`).join('')}</div>
         <button class="icon-btn del" id="oqcDelPage" type="button" ${TT('t.removeThisPage')} hidden>${ico('fileMinus')}${T('b.removePage')}</button>
       </div>
       <span class="oqc-rec" id="oqcRec" data-state="new">New</span>
@@ -134,17 +136,19 @@ function renderOQC(panel, opts = {}) {
 
   // Samples outside SPEC turn red. Each sample column ① .. ⑤ has its own Result under the table: NG if any of its
   // samples is out of SPEC, blank (not OK) if a required row was left empty, OK once every required row is filled
-  // and none is NG; ④⑤ get "/" while they are struck out (not used)
+  // and none is NG; the columns not used (Sample) get "/" while they are struck out
   function checkLength(table) {
     const cols = markLength(table);
-    const sample = isSample(table);
+    const used = requiredSamples(table);
     table.querySelectorAll('select.len-res').forEach((sel, k) =>
-      setRes(sel, sample && k >= SAMPLE_COLS ? '/' : cols[k].bad ? 'NG' : cols[k].missing ? '' : cols[k].checked ? 'OK' : ''));
+      setRes(sel, k >= used ? '/' : cols[k].bad ? 'NG' : cols[k].missing ? '' : cols[k].checked ? 'OK' : ''));
   }
-  // Sample ticked: only ①②③ are measured and ④⑤ are "/". Normal / First Slot (not ticked): all five ①②③④⑤ must be filled.
-  const SAMPLE_COLS = 3;
-  const isSample = table => table.closest('form')?.dataset.sample === '1';
-  const requiredSamples = table => isSample(table) ? SAMPLE_COLS : 5;
+  // Sample ticked: only the first 1, 2 or 3 samples are measured (chosen beside the tickbox, 3 by default: ①②③) and the
+  // rest are "/". Normal / First Slot (not ticked): all five ①②③④⑤ must be filled.
+  // The form's data-sample holds that count ('' = not ticked).
+  const sampleCount = v => [1, 2, 3].includes(Number(v)) ? Number(v) : v ? 3 : 0;   // true (older records) = 3
+  const isSample = table => !!table.closest('form')?.dataset.sample;
+  const requiredSamples = table => isSample(table) ? sampleCount(table.closest('form').dataset.sample) : 5;
   // Colour out-of-SPEC and missing samples red; returns per sample column how many samples could be checked / were NG / were left empty
   function markLength(table) {
     const need = requiredSamples(table);
@@ -177,18 +181,22 @@ function renderOQC(panel, opts = {}) {
     slashUnused(table);
     return cols;
   }
-  // Sample: ④⑤ are not measured: they are cleared, locked and struck out with one diagonal line, from the top-right of ⑤ to the
-  // bottom-left of ④, like on paper; below the last length position another line goes over ① .. ③ of the empty rows.
+  // Sample: the columns after the ones measured (④⑤ with 3, ②..⑤ with 1) are cleared, locked and struck out with one diagonal
+  // line, from the top-right of ⑤ to the bottom-left of the first unused one, like on paper; below the last length position
+  // another line goes over the measured columns of the empty rows.
   // Each cell draws its piece of a line in %, so it stays straight at any size, including the printed sheet.
   function slashUnused(table) {
     table.querySelectorAll('svg.slash').forEach(x => x.remove());
-    const on = isSample(table);
+    const on = isSample(table), SAMPLE_COLS = requiredSamples(table);
     table.classList.toggle('slashed', on);
     const rows = [...table.querySelectorAll('tbody tr:not(.sec)')];
-    rows.forEach(tr => [...tr.querySelectorAll('input.smp')].slice(SAMPLE_COLS).forEach(i => {
-      if (on) { i.value = ''; i.classList.remove('ng'); }
-      i.readOnly = on; i.tabIndex = on ? -1 : 0;
+    rows.forEach(tr => [...tr.querySelectorAll('input.smp')].forEach((i, k) => {
+      const off = on && k >= SAMPLE_COLS;
+      if (off) { i.value = ''; i.classList.remove('ng'); }
+      i.readOnly = off; i.tabIndex = off ? -1 : 0;
+      i.closest('td').classList.toggle('off', off);
     }));
+    table.querySelectorAll('td.smp-res').forEach((td, k) => td.classList.toggle('off', on && k >= SAMPLE_COLS));
     // a table with no length positions at all (usually the right one) gets no line
     const filled = tr => tr.querySelector('[data-pos]').value.trim() || tr.querySelector('[data-spec]').value.trim();
     if (!on || !rows.some(filled)) return;
@@ -234,11 +242,19 @@ function renderOQC(panel, opts = {}) {
     const len = e.target.closest('.oqc-len');
     if (len) { checkLength(len); updateTotal(); }
   });
-  // Sample tickbox: ④⑤ switch between "/" (Sample) and measured (Normal / First Slot)
-  $('oqcSample').addEventListener('change', () => {
-    $('oqcForm').dataset.sample = $('oqcSample').checked ? '1' : '';
+  // Sample tickbox: the columns after the chosen 1 / 2 / 3 switch between "/" (Sample) and measured (Normal / First Slot)
+  let smpN = 3;   // count chosen beside the tickbox; kept while it is unticked
+  function showSampleN() {
+    $('oqcSampleN').hidden = !$('oqcSample').checked;
+    $('oqcSampleN').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', Number(b.dataset.n) === smpN));
+  }
+  function setSample() {
+    $('oqcForm').dataset.sample = $('oqcSample').checked ? String(smpN) : '';
+    showSampleN();
     panel.querySelectorAll('.oqc-len').forEach(checkLength); updateTotal(); markDirty();
-  });
+  }
+  $('oqcSample').addEventListener('change', setSample);
+  $('oqcSampleN').querySelectorAll('button').forEach(b => b.onclick = () => { smpN = Number(b.dataset.n); setSample(); });
   $('oqcForm').addEventListener('change', e => {
     if (!e.target.matches('select.res')) return;
     e.target.dataset.v = e.target.value;
@@ -493,7 +509,7 @@ function renderOQC(panel, opts = {}) {
   // copies the current one (header, inspection items, material check, footer) with an empty Length Check.
   let pages = [null], cur = 0;
   const fields = root => [...root.querySelectorAll('input, select, textarea')].filter(c => c.type !== 'checkbox');   // the Sample tickbox is kept apart, like Probability
-  const snapshot = () => ({ vals: fields($('oqcForm')).map(c => c.value), prob, sample: $('oqcSample').checked });
+  const snapshot = () => ({ vals: fields($('oqcForm')).map(c => c.value), prob, sample: $('oqcSample').checked ? smpN : 0 });   // sample: 0 or the count 1-3
   // A copy of a page with an empty Length Check (Position, SPEC, samples, results)
   function withoutLengths(snap) {
     const copy = { vals: [...snap.vals], prob: snap.prob, sample: snap.sample };
@@ -512,8 +528,9 @@ function renderOQC(panel, opts = {}) {
       if (c.matches('select.res')) c.dataset.v = c.value;
     });
     setProbUI(root, snap.prob);
-    root.dataset.sample = snap.sample ? '1' : '';
-    if (root === $('oqcForm')) $('oqcSample').checked = !!snap.sample;
+    const n = sampleCount(snap.sample);
+    root.dataset.sample = n ? String(n) : '';
+    if (root === $('oqcForm')) { $('oqcSample').checked = !!n; if (n) smpN = n; showSampleN(); }
     root.querySelectorAll('.oqc-len').forEach(markLength);
   }
   function showPages() {
@@ -681,7 +698,7 @@ function renderOQC(panel, opts = {}) {
       lot: v('input[aria-label="LOT №"]'), qty: v('input[aria-label="QUANTITY"]'), spot: v('input[aria-label="SPOT CHECK"]'),
       probability: pressed ? pressed.dataset.prob : '',
       type: formType,
-      sample: root.dataset.sample === '1',
+      sample: !!root.dataset.sample, sampleCount: sampleCount(root.dataset.sample),   // sampleCount: samples measured (1-3), 0 = not Sample
       items: Object.fromEntries([...root.querySelectorAll('select.res')]
         .filter(x => !x.closest('.oqc-len') && x.getAttribute('aria-label') !== 'Total determination')
         .map(x => [x.getAttribute('aria-label').replace(/ result$/, ''), x.value])),
@@ -698,7 +715,7 @@ function renderOQC(panel, opts = {}) {
     set('input[type="date"]', d.checkDate); set('input[aria-label="CUSTOMER"]', d.customer); set('input[aria-label="PART №"]', d.partNo);
     set('input[aria-label="LOT №"]', d.lot); set('input[aria-label="QUANTITY"]', d.qty); set('input[aria-label="SPOT CHECK"]', d.spot);
     setProbUI(root, d.probability || '');
-    root.dataset.sample = d.sample ? '1' : '';
+    root.dataset.sample = d.sample ? String(sampleCount(d.sampleCount || true)) : '';   // records saved before the count: ①②③
     root.querySelectorAll('select.res').forEach(x => {
       const key = (x.getAttribute('aria-label') || '').replace(/ result$/, '');
       // Older records: one 'Material check' result for all materials; renamed items under their old key
@@ -729,7 +746,7 @@ function renderOQC(panel, opts = {}) {
   }
   const pageClone = () => $('oqcForm').cloneNode(true);
   function namedFromSnap(snap) { const t = pageClone(); applySnapshot(t, snap); return readNamed(t); }
-  function snapFromNamed(d) { const t = pageClone(); writeNamed(t, d); return { vals: fields(t).map(c => c.value), prob: d.probability || '', sample: !!d.sample }; }
+  function snapFromNamed(d) { const t = pageClone(); writeNamed(t, d); return { vals: fields(t).map(c => c.value), prob: d.probability || '', sample: d.sample ? sampleCount(d.sampleCount || true) : 0 }; }
   function pageComplete(snap) { const t = pageClone(); applySnapshot(t, snap); return !missingOn(t).length; }
 
   async function saveRecord(forceId) {
