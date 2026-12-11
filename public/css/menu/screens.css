@@ -170,6 +170,10 @@ table.oqc tr.sec td { background: rgba(5,150,105,.06); }
 }
 .oqc-sheet input:focus, .oqc-sheet textarea:focus { border-color: var(--accent-1); background: #fff; box-shadow: 0 0 0 3px rgba(5,150,105,.15); }
 .oqc-sheet textarea { margin-top: 4px; }
+/* PART №: one line, and a long Part No wraps onto a second line (top / bottom) at its space, or anywhere if it has none */
+.oqc-sheet textarea.part-in { display: block; margin-top: 0; resize: none; overflow: hidden; field-sizing: content; min-height: 0; max-height: calc(2lh + 12px);
+  line-height: 1.3; overflow-wrap: anywhere; }
+@supports not (field-sizing: content) { .oqc-sheet textarea.part-in { height: calc(2lh + 12px); } }
 .oqc-sheet input.ng { background: #fee2e2; color: #b91c1c; }
 .oqc-sheet select.res {
   width: 100%; min-width: 64px; height: 32px; border: 1.5px solid rgba(5,150,105,.25); border-radius: 8px; background: #fff;

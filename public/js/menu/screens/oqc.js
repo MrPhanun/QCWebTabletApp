@@ -62,6 +62,9 @@ function renderOQC(panel, opts = {}) {
             ? `<td><div class="lot-pick"><input id="oqcLot" aria-label="${esc(en)}" inputmode="numeric" maxlength="10" ${P('ph.lotDate')} autocomplete="off">
                 <button type="button" class="lot-btn" id="oqcLotBtn" ${TT('t.pickDate')}>${svg('calendar')}</button>
                 <input type="date" id="oqcLotPick" tabindex="-1" aria-label="Lot date picker"></div></td>`
+          : id === 'oqcPart'
+            // a long Part No ("MTO-0007-035 FM5-H823-000") wraps onto a second line instead of being cut off
+            ? `<td><textarea id="oqcPart" class="part-in" rows="1" aria-label="${esc(en)}" spellcheck="false"></textarea></td>`
           : `<td><input id="${id}" aria-label="${esc(en)}"${id === 'oqcQty' || id === 'oqcSpot' ? ' inputmode="numeric"' : ''}></td>`).join('')}</tr>
       </table></div>
 
@@ -451,6 +454,8 @@ function renderOQC(panel, opts = {}) {
       msg(err.status === 404 ? t('o.noSpec', { part }) : err.message);
     }
   }
+  // Part No is one value: it only wraps on screen, a pasted line break becomes a space
+  $('oqcPart').addEventListener('input', e => { if (/[\r\n]/.test(e.target.value)) e.target.value = e.target.value.replace(/\s*[\r\n]+\s*/g, ' ').trim(); });
   $('oqcPart').addEventListener('change', lookupPart);
   $('oqcPart').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); lastPart = ''; lookupPart(); } });
   $('oqcScan').addEventListener('keydown', e => {
@@ -599,7 +604,7 @@ function renderOQC(panel, opts = {}) {
     const miss = [];
     const need = (el, label) => { if (el && !String(el.value || '').trim()) miss.push({ el, label }); };
     need(root.querySelector('input[type="date"]'), fieldName('Check date'));
-    ['CUSTOMER', 'PART №', 'LOT №', 'QUANTITY', 'SPOT CHECK'].forEach(a => need(root.querySelector(`input[aria-label="${a}"]`), fieldName(a)));
+    ['CUSTOMER', 'PART №', 'LOT №', 'QUANTITY', 'SPOT CHECK'].forEach(a => need(root.querySelector(`.oqc-info [aria-label="${a}"]`), fieldName(a)));
     // Material text can't be blank, unless its result is "/" (not used: the box shows the diagonal line)
     root.querySelectorAll('textarea[aria-label^="Material "]').forEach(ta => {
       if (ta.closest('tr').querySelector('select.mat-res')?.value === '/') return;
@@ -694,7 +699,7 @@ function renderOQC(panel, opts = {}) {
     });
     const pressed = root.querySelector('.oqc-prob button[aria-pressed="true"]');
     return {
-      checkDate: v('input[type="date"]'), customer: v('input[aria-label="CUSTOMER"]'), partNo: v('input[aria-label="PART №"]'),
+      checkDate: v('input[type="date"]'), customer: v('input[aria-label="CUSTOMER"]'), partNo: v('[aria-label="PART №"]'),
       lot: v('input[aria-label="LOT №"]'), qty: v('input[aria-label="QUANTITY"]'), spot: v('input[aria-label="SPOT CHECK"]'),
       probability: pressed ? pressed.dataset.prob : '',
       type: formType,
@@ -712,7 +717,7 @@ function renderOQC(panel, opts = {}) {
   }
   function writeNamed(root, d) {
     const set = (q, val) => { const el = root.querySelector(q); if (el && val != null) el.value = val; };
-    set('input[type="date"]', d.checkDate); set('input[aria-label="CUSTOMER"]', d.customer); set('input[aria-label="PART №"]', d.partNo);
+    set('input[type="date"]', d.checkDate); set('input[aria-label="CUSTOMER"]', d.customer); set('[aria-label="PART №"]', d.partNo);
     set('input[aria-label="LOT №"]', d.lot); set('input[aria-label="QUANTITY"]', d.qty); set('input[aria-label="SPOT CHECK"]', d.spot);
     setProbUI(root, d.probability || '');
     root.dataset.sample = d.sample ? String(sampleCount(d.sampleCount || true)) : '';   // records saved before the count: ①②③
