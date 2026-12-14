@@ -280,6 +280,7 @@ function renderOQC(panel, opts = {}) {
 
   // PROBABILITY (Normal / Strict) + QUANTITY -> SPOT CHECK = Inspection All Qty of the OQC Inspection
   // range whose Shipment Qty covers the quantity. Strict uses the ranges stored as level "Hard".
+  // It is never more than the QUANTITY: a plan that asks for more (100 for 55 pcs) checks all of them, SPOT CHECK = QUANTITY.
   const LEVEL_OF = { Normal: 'Normal', Strict: 'Hard' };
   let prob = '';
   async function fillSpot() {
@@ -288,8 +289,11 @@ function renderOQC(panel, opts = {}) {
     if (!/^\d+$/.test(qty) || Number(qty) < 1) return msg(t('o.enterQty'));
     try {
       const r = await api('GET', `/api/sampling/lookup?level=${LEVEL_OF[prob]}&qty=${qty}`);
-      $('oqcSpot').value = r.sampleQty;
-      msg(t('o.spot', { n: r.sampleQty, prob, range: `${r.qtyFrom}-${r.qtyTo}` }), 'ok');
+      if ($('oqcQty').value.trim() !== qty) return;   // Quantity changed meanwhile: its own lookup fills it
+      const n = Math.min(Number(r.sampleQty), Number(qty));
+      $('oqcSpot').value = n;
+      msg(n < Number(r.sampleQty) ? t('o.spotAll', { n, plan: r.sampleQty, prob })
+        : t('o.spot', { n, prob, range: `${r.qtyFrom}-${r.qtyTo}` }), 'ok');
     } catch (err) {
       $('oqcSpot').value = '';
       msg(/range covers/.test(err.message)
@@ -302,7 +306,15 @@ function renderOQC(panel, opts = {}) {
     panel.querySelectorAll('.oqc-prob button').forEach(x => x.setAttribute('aria-pressed', x === b));
     fillSpot();
   });
-  $('oqcQty').addEventListener('change', () => { if (prob) fillSpot(); });
+  $('oqcQty').addEventListener('change', () => { if (prob) fillSpot(); else capSpot(); });
+  // A SPOT CHECK typed by hand is capped at the QUANTITY too
+  function capSpot() {
+    const qty = Number($('oqcQty').value.trim()), spot = Number($('oqcSpot').value.trim());
+    if (!/^\d+$/.test($('oqcQty').value.trim()) || qty < 1 || !Number.isFinite(spot) || spot <= qty) return;
+    $('oqcSpot').value = qty;
+    msg(t('o.spotCapped', { n: qty }), 'ok');
+  }
+  $('oqcSpot').addEventListener('change', capSpot);
 
   // Scanner types the barcode "26-0700394/8802/4500/002" = LotNo / ItemCode / Qty / BoxNO,
   // followed by Enter or Tab (or nothing: then it runs when the box loses focus)
