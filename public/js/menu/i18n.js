@@ -119,6 +119,16 @@ const STR = {
   'sc.saved': ['Saved {code}', 'បានរក្សាទុក {code}'], 'sc.added': ['Added {code}', 'បានបន្ថែម {code}'],
   'sc.maxPages': ['A SPEC can have up to {n} pages', 'SPEC មួយអាចមានរហូតដល់ {n} ទំព័រ'],
   'sc.removeM': ['The length lines on this page will be removed and the later pages move up one page.', 'បន្ទាត់ប្រវែងនៅលើទំព័រនេះនឹងត្រូវលុប ហើយទំព័របន្ទាប់នឹងឡើងមកមួយទំព័រ។'],
+  // Barcode camera
+  'cam.title': ['Scan barcode', 'ស្កេនបាកូដ'], 'cam.sub': ['Tap to open the camera', 'ចុចដើម្បីបើកកាមេរ៉ា'], 'cam.hide': ['Hide this button', 'លាក់ប៊ូតុងនេះ'],
+  'cam.photo': ['Take photo', 'ថតរូប'], 'cam.starting': ['Opening the camera…', 'កំពុងបើកកាមេរ៉ា…'], 'cam.reading': ['Reading the barcode…', 'កំពុងអានបាកូដ…'],
+  'cam.aim': ['Point the camera at the barcode on the label', 'តម្រង់កាមេរ៉ាទៅបាកូដនៅលើស្លាក'],
+  'cam.takePhoto': ['Take a clear, close photo of the barcode on the label', 'ថតរូបបាកូដនៅលើស្លាកឱ្យជិត និងច្បាស់'],
+  'cam.none': ['No barcode found in the photo. Move closer, keep it sharp and try again.', 'រកមិនឃើញបាកូដក្នុងរូបថតទេ។ សូមថតឱ្យជិត និងច្បាស់ ហើយព្យាយាមម្តងទៀត។'],
+  'cam.other': ['"{code}" is not the label barcode. Point at the one like 26-0700394/8802/4500/002', '"{code}" មិនមែនជាបាកូដស្លាកទេ។ សូមតម្រង់ទៅបាកូដដូចជា 26-0700394/8802/4500/002'],
+  'cam.denied': ['The camera is blocked. Allow it in the browser settings, or take a photo instead.', 'កាមេរ៉ាត្រូវបានបិទ។ សូមអនុញ្ញាតក្នុងការកំណត់កម្មវិធីរុករក ឬថតរូបជំនួស។'],
+  'cam.noCamera': ['The camera could not be opened. You can use a photo instead.', 'មិនអាចបើកកាមេរ៉ាបានទេ។ អ្នកអាចប្រើរូបថតជំនួស។'],
+  'cam.http': ['The browser allows live camera only on a secure (https) address. You can use a photo of the barcode instead.', 'កម្មវិធីរុករកអនុញ្ញាតកាមេរ៉ាផ្ទាល់តែលើអាសយដ្ឋានសុវត្ថិភាព (https) ប៉ុណ្ណោះ។ អ្នកអាចប្រើរូបថតបាកូដជំនួស។'],
   // OQC Data Information
   'ph.scan': ['Scan label barcode', 'ស្កេនបាកូដ'], 'ph.badge': ['Scan badge or type', 'ស្កេនកាត ឬវាយបញ្ចូល'],
   'ph.find': ['Search POS, Lot, Box, Item Code, Part No, Customer, Inspector…', 'ស្វែងរក POS, Lot, Box, លេខកូដទំនិញ, Part No, អតិថិជន, អ្នកត្រួតពិនិត្យ…'],

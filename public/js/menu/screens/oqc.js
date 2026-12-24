@@ -102,7 +102,11 @@ function renderOQC(panel, opts = {}) {
           <td><input id="oqcInspector" class="badge-in" aria-label="Inspector" ${P('ph.badge')} value="${esc(String((currentUser && currentUser.username) || ''))}"></td>
         </tr>
       </table></div>
-    </form>`;
+    </form>
+    <div class="cam-pop" id="oqcCam">
+      <button type="button" class="cam-go" id="oqcCamGo"><span class="cam-ic" aria-hidden="true">${svg('barcode')}</span><span class="cam-txt"><b>${T('cam.title')}</b><small>${T('cam.sub')}</small></span></button>
+      <button type="button" class="cam-x" id="oqcCamHide" ${TT('cam.hide')}>${svg('x')}</button>
+    </div>`;
 
   enhanceDates(panel);
   // Special edit: only users with 'daily.special' can type in Wire / Terminal / Housing / Other, Length Position and SPEC
@@ -296,7 +300,7 @@ function renderOQC(panel, opts = {}) {
     const code = $('oqcScan').value.trim();
     if (!code) return;
     lastScan = code;
-    const m = code.match(/^\*?([^/*]+)\/([^/]*)\/([^/]*)\/([^/*]+)\*?$/);
+    const m = code.match(LABEL_CODE);
     if (!m) return msg(t('o.badCode', { code }));
     const lot = m[1].trim(), item = m[2].trim(), qtyInCode = m[3].trim(), box = m[4].trim();
     try {
@@ -444,6 +448,16 @@ function renderOQC(panel, opts = {}) {
   });
   $('oqcScan').addEventListener('change', () => { if ($('oqcScan').value.trim() !== lastScan) scan(); });
   $('oqcScan').focus();
+  // Floating "Scan barcode" button: the camera reads the label, then the form is filled like with the hand scanner
+  $('oqcCamGo').onclick = async () => {
+    const code = await scanWithCamera();
+    if (!code) return;
+    $('oqcScan').value = code;
+    await scan();
+    // on a phone the focused box would open the keyboard over the filled form
+    if (matchMedia('(pointer: coarse)').matches && document.activeElement) document.activeElement.blur();
+  };
+  $('oqcCamHide').onclick = () => { $('oqcCam').hidden = true; };
 
   // LOT № is a date, dd-mm-yyyy: type digits (the dashes are added) or pick it with the calendar button
   const lotIn = $('oqcLot'), lotPick = $('oqcLotPick');
@@ -843,6 +857,7 @@ function renderOQC(panel, opts = {}) {
   if (pendingOqc) {
     const job = pendingOqc; pendingOqc = null;
     opened = true;
+    $('oqcCam').hidden = true;
     [$('oqcScan'), $('oqcPart'), panel.querySelector('input[aria-label="CUSTOMER"]')].forEach(el => {
       if (el) { el.readOnly = true; el.tabIndex = -1; el.classList.add('locked'); }
     });
