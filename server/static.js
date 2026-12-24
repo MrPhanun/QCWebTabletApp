@@ -4,7 +4,7 @@ const path = require('path');
 const { config } = require('./config');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
-const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
+const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.wasm': 'application/wasm' };
 // Pages that require a logged-in session
 const protectedPages = new Set(['/home.html', '/menu.html']);
 
