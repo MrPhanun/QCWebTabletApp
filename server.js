@@ -1,6 +1,9 @@
 // Entry point: start the HTTP server and send each request to its handler.
 // The handlers live in server/routes/, one file per feature (see README.md).
+const fs = require('fs');
+const path = require('path');
 const http = require('http');
+const https = require('https');
 const { config, PORT } = require('./server/config');
 const { sendJson } = require('./server/http');
 const { getSession } = require('./server/session');
@@ -15,7 +18,7 @@ const { handleSpec } = require('./server/routes/spec');
 const { handleOqcRecords, handleOqcSpec, handleOqcLabel } = require('./server/routes/oqc');
 const { handleSampling, handleSamplingLookup } = require('./server/routes/sampling');
 
-http.createServer(async (req, res) => {
+async function handle(req, res) {
   const urlPath = req.url.split('?')[0];
 
   if (urlPath === '/config.js') return serveConfigJs(res);
@@ -55,4 +58,18 @@ http.createServer(async (req, res) => {
 
   // Pages and files from public/
   serveStatic(req, res, urlPath, getSession(req));
-}).listen(PORT, config.bindHost || config.host, () => console.log(`[${config.name}] listening on ${config.bindHost || config.host}:${PORT} -> http://${config.host}:${PORT}`));
+}
+
+const bindHost = config.bindHost || config.host;
+http.createServer(handle).listen(PORT, bindHost, () => console.log(`[${config.name}] listening on ${bindHost}:${PORT} -> http://${config.host}:${PORT}`));
+
+// The same app on https: phones allow the live camera (Scan barcode) only there. The certificate comes from make-cert.bat;
+// without it, or when the port is taken, the http address keeps working on its own.
+if (config.httpsPort) {
+  const cert = f => fs.readFileSync(path.join(__dirname, 'certs', f));
+  try {
+    https.createServer({ key: cert('qc.key'), cert: cert('qc.crt') }, handle)
+      .on('error', err => console.error(`https on port ${config.httpsPort} failed: ${err.message}`))
+      .listen(config.httpsPort, bindHost, () => console.log(`[${config.name}] https -> https://${config.host}:${config.httpsPort}`));
+  } catch (err) { console.error(`https is off, run make-cert.bat (${err.message})`); }
+}

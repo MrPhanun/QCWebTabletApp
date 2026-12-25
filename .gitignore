@@ -5,3 +5,4 @@ node_modules/
 exports/
 run-prod.pid
 logs/
+certs/

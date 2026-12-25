@@ -20,9 +20,11 @@ if errorlevel 1 (
 
 echo.
 echo === Stopping any server already running ===
-powershell -NoProfile -Command "if (Test-Path 'run-prod.pid') { try { Stop-Process -Id (Get-Content 'run-prod.pid') -Force -ErrorAction Stop } catch {}; Remove-Item 'run-prod.pid' -ErrorAction SilentlyContinue }; Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Where-Object { $_.CommandLine -like '*server.js*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"
+powershell -NoProfile -Command "if (Test-Path 'run-prod.pid') { try { Stop-Process -Id (Get-Content 'run-prod.pid') -Force -ErrorAction Stop } catch {}; Remove-Item 'run-prod.pid' -ErrorAction SilentlyContinue }; Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Where-Object { $_.CommandLine -like '* server.js --env=*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"
 
 if not exist logs mkdir logs
+
+if not exist certs\qc.key call "%~dp0make-cert.bat"
 
 echo.
 echo === Starting server in the background (env=production) ===

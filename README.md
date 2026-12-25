@@ -2,6 +2,8 @@
 
 `npm run dev` (development) or `npm start` (production). Settings are in `config/<env>.json`, and the DB password goes in `.env.<env>` (see `.env.example`).
 
+Production also runs on https (`httpsPort`, 6010), because phones allow the live camera only there. `run-prod.bat` creates the self-signed certificate with `make-cert.bat` when `certs/` has none. MCA-Information runs on the same server and uses ports 6002 and 6011.
+
 ## Where things are
 
 ```
