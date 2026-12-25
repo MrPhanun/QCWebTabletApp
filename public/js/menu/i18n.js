@@ -141,6 +141,8 @@ const STR = {
   'o.chooseProb': ['Choose Probability (Normal or Strict) to fill Spot Check', 'សូមជ្រើសរើស Probability (Normal ឬ Strict) ដើម្បីបំពេញ Spot Check'],
   'o.enterQty': ['Enter Quantity to fill Spot Check', 'សូមបញ្ចូលចំនួនផលិត ដើម្បីបំពេញ Spot Check'],
   'o.spot': ['Spot Check {n} — {prob}, Shipment Qty {range}', 'Spot Check {n} — {prob}, ចំនួនដឹកជញ្ជូន {range}'],
+  'o.spotAll': ['Spot Check {n} = Quantity (the plan asks for {plan}) — {prob}', 'Spot Check {n} = ចំនួនផលិត (ផែនការ {plan}) — {prob}'],
+  'o.spotCapped': ['Spot Check can\'t be more than the Quantity: set to {n}', 'Spot Check មិនអាចលើសចំនួនផលិតទេ៖ ដាក់ {n}'],
   'o.noRange': ['No {prob} range covers Quantity {qty} — add one in Master Data › OQC Inspection', 'គ្មានជួរ {prob} ដែលគ្របដណ្តប់ចំនួន {qty} ទេ — សូមបន្ថែមនៅ ទិន្នន័យមេ › ការត្រួតពិនិត្យ OQC'],
   'o.badCode': ['Hmm, "{code}" isn\'t a label code. Scan the Barcode on the label — it looks like 26-0700394/8802/4500/002', 'អូ "{code}" មិនមែនជាបាកូដទេ។ សូមស្កេន Barcode នៅលើស្លាក — វាមានទម្រង់ដូចជា 26-0700394/8802/4500/002'],
   'o.openedSaved': ['Opened saved record — Lot {lot}, Box {box} ({state}, saved by {by} {date}). Change what you need and Save to update.', 'បានបើកកំណត់ត្រាដែលបានរក្សាទុក — Lot {lot}, Box {box} ({state}, រក្សាទុកដោយ {by} {date})។ កែប្រែតាមត្រូវការ ហើយចុច រក្សាទុក ដើម្បីធ្វើបច្ចុប្បន្នភាព។'],

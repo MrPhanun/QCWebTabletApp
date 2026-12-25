@@ -51,7 +51,7 @@ function setCell(sheet, ref, value) {
   const isNum = typeof value === 'number' && Number.isFinite(value);
   // { text, size, font }: the text as a run with its own size, for a value that does not fit its cell (the cell style stays)
   const body = isNum ? `<v>${value}</v>`
-    : typeof value === 'object' ? `<is><r><rPr><sz val="${value.size}"/><color rgb="FF000000"/><rFont val="${xmlText(value.font)}"/></rPr><t xml:space="preserve">${xmlText(value.text)}</t></r></is>`
+    : typeof value === 'object' ? `<is><r><rPr>${value.bold ? '<b/>' : ''}<sz val="${value.size}"/><color rgb="FF000000"/><rFont val="${xmlText(value.font)}"/></rPr><t xml:space="preserve">${xmlText(value.text)}</t></r></is>`
     : `<is><t xml:space="preserve">${xmlText(value)}</t></is>`;
   const type = isNum ? '' : ' t="inlineStr"';
   const re = new RegExp(`<c r="${ref}"((?:\\s+[\\w:]+="[^"]*")*)\\s*(?:/>|>[\\s\\S]*?</c>)`);
@@ -98,8 +98,8 @@ function centerXf(xf) {
   return out.replace(/<xf\b/, '<xf applyAlignment="1"');
 }
 // Like centerXf, but also wraps long text onto more than one line within the (merged) cell; vertical is "top" or "center"
-function wrapCenterXf(xf, vertical = 'center') {
-  const al = `<alignment horizontal="center" vertical="${vertical}" wrapText="1"/>`;
+function wrapCenterXf(xf, vertical = 'center', horizontal = 'center') {
+  const al = `<alignment horizontal="${horizontal}" vertical="${vertical}" wrapText="1"/>`;
   let out = xf.replace(/\s*applyAlignment="[^"]*"/, '');
   if (/<alignment\b[^>]*\/>/.test(out)) out = out.replace(/<alignment\b[^>]*\/>/, al);
   else if (/\/>$/.test(out)) out = out.replace(/\/>$/, `>${al}</xf>`);
@@ -108,10 +108,10 @@ function wrapCenterXf(xf, vertical = 'center') {
   return out.replace(/<xf\b/, '<xf applyAlignment="1"');
 }
 // Style index s with centered, wrapped text
-function wrapCenteredStyle(ctx, s, vertical = 'center') {
+function wrapCenteredStyle(ctx, s, vertical = 'center', horizontal = 'center') {
   ctx.cache = ctx.cache || {};
-  const key = 'wc' + vertical + s;
-  return ctx.cache[key] ?? (ctx.cache[key] = addXf(ctx, wrapCenterXf(xfList(ctx.styles)[+s], vertical)));
+  const key = 'wc' + vertical + horizontal + s;
+  return ctx.cache[key] ?? (ctx.cache[key] = addXf(ctx, wrapCenterXf(xfList(ctx.styles)[+s], vertical, horizontal)));
 }
 // Style index s with the font of style index f (its own borders, alignment and fill stay)
 function withFontOf(ctx, s, f) {
@@ -361,6 +361,27 @@ const charPx = (ch, ppem) => Math.round(charW(ch) * ppem / 1000);
 // ends as far from the Result box as it starts from the box's left line. In Excel C:AB is 383.25pt and A:B 18pt, the text
 // 12pt Times New Roman: 383.25 - 18 - 2 x 1.5 (cell padding) = 362.25pt (re-measure if the column widths change)
 const MATERIAL_LINE_WIDTH = pxFit(12, 362.25);
+// PART № (I7, box I:T, bold Cambria 14 in both templates): a Part No too long for one line is split in two, top and
+// bottom, like on the page: at the space that makes the two lines most even (in the middle if it has no space), centered
+// and wrapped, and smaller only when the longer line still doesn't fit (row 7 is 34pt high: two lines need 13pt or less)
+const CAMBRIA_BOLD = 1.12;   // Cambria bold runs about this much wider than the widths in CHAR_W
+function partNoCell(sheet, ctx, ref, text, cols = ['I', 'T']) {
+  text = String(text ?? '').replace(/\s+/g, ' ').trim();
+  const s = styleOf(sheet, ref);
+  if (!text || s === undefined) return setCell(sheet, ref, text);
+  const size = styleFontSize(ctx, s), boxPt = colsPt(sheet, cols) - 8;
+  const fits = (line, pt) => { const f = pxFit(pt, boxPt); return [...line].reduce((w, ch) => w + charPx(ch, f.ppem) * CAMBRIA_BOLD, 0) <= f.px; };
+  if (fits(text, size)) return setCell(sheet, ref, text);
+  const width = line => [...line].reduce((w, ch) => w + charW(ch), 0);
+  const cuts = [...text.matchAll(/ /g)].map(m => [text.slice(0, m.index), text.slice(m.index + 1)]);
+  const mid = Math.ceil(text.length / 2);
+  const [top, bottom] = cuts.length ? cuts.reduce((a, b) => Math.max(width(a[0]), width(a[1])) <= Math.max(width(b[0]), width(b[1])) ? a : b)
+    : [text.slice(0, mid), text.slice(mid)];
+  let pt = Math.min(size, 13);
+  while (pt > MIN_FIT_FONT && !(fits(top, pt) && fits(bottom, pt))) pt -= 0.5;
+  sheet = useStyle(sheet, ref, wrapCenteredStyle(ctx, s));
+  return setCell(sheet, ref, { text: `${top}\n${bottom}`, size: pt, font: 'Cambria', bold: true });
+}
 function wrapLine(line, fit = MATERIAL_LINE_WIDTH) {
   const out = [];
   let rest = String(line);
@@ -381,18 +402,29 @@ function wrapLine(line, fit = MATERIAL_LINE_WIDTH) {
   return out;
 }
 
-// A blank continuation page for material overflow: the header, footer and Inspection Point results carry over
-// (like a page added by hand), but the Length Check is empty and every material starts as "/" (not used) —
-// the one actually overflowing is filled in by the caller right after.
-const makeContinuationPage = prev => ({ ...prev, material: { wire: '/', terminal: '/', housing: '/', other: '/' }, lengths: [], lengthResults: [] });
+// A material with more lines than its rows (the record's last page, see splitMaterialOverflow): its rows become one box
+// (C..AB merged, no line between the rows anyway) and the text, wrapped again at a smaller size, fills it (centered
+// top to bottom); the size is the largest (up to the material font) at which every line fits the rows' height
+const LINE_HEIGHT = 1.22;   // Times New Roman line height in Excel, per pt of font size
+function fitMaterialBox(sheet, ctx, k, rows, text) {
+  const rowHt = r => +((sheet.match(new RegExp(`<row r="${r}"[^>]*\\bht="([\\d.]+)"`)) || [])[1] || 15);
+  const height = rows.reduce((t, r) => t + rowHt(r), 0) - 4, boxPt = ctx.matWidth.px * 72 / 96 * 0.97;
+  const wrapAt = pt => String(text).split(/\r?\n/).flatMap(l => wrapLine(l, pxFit(pt, boxPt)));
+  let pt = ctx.opt.pdfMatFont, lines = wrapAt(pt);
+  while (pt > MIN_FIT_FONT && lines.length * pt * LINE_HEIGHT > height) lines = wrapAt(pt -= 0.5);
+  const [c1, c2] = MATERIAL[k].split(':').map(ref => ref.replace(/\d+$/, ''));
+  const first = `${c1}${rows[0]}`, s = styleOf(sheet, first);
+  sheet = addMerge(sheet, `${first}:${c2}${rows[rows.length - 1]}`);
+  if (s !== undefined) sheet = useStyle(sheet, first, wrapCenteredStyle(ctx, s, 'center', 'left'));
+  return setCell(sheet, first, { text: lines.join('\n'), size: pt, font: 'Times New Roman' });
+}
 
-// If a material's text doesn't fit its rows, spill the overflow onto the next page's own box for the same
-// material, continuing at the top; if there is no next page, one is added just for this (print only — the
-// saved record is never changed). Can cascade through several pages for very long text, up to the same 50-page
-// ceiling the record itself is limited to, so a runaway value can't generate an unbounded printout.
-// Returns the (possibly longer) pages array with material text re-split, and which "pageIndex:materialKey"
-// pairs are a continuation (so their Result stays blank there instead of showing "/" or repeating page 1's).
-const MAX_PAGES = 50;
+// If a material's text doesn't fit its rows and the record has a next page (with its own Length Check), the overflow
+// continues in that page's box for the same material, at the top (print only — the saved record is never changed).
+// No page is ever added for it: on the record's last page the whole rest stays in the box and is made smaller to fit
+// (see fitMaterialBox / the First Lot text boxes), so a one-page record prints as one page.
+// Returns the pages with material text re-split, and which "pageIndex:materialKey" pairs are a continuation (so
+// their Result stays blank there instead of showing "/" or repeating page 1's).
 function splitMaterialOverflow(pages, fit = MATERIAL_LINE_WIDTH) {
   const continued = new Set();
   pages = pages.map(d => ({ ...d, material: { ...(d.material || {}) } }));
@@ -403,14 +435,10 @@ function splitMaterialOverflow(pages, fit = MATERIAL_LINE_WIDTH) {
       const text = pages[p].material[k];
       if (!text || text === '/') break;
       const lines = String(text).split(/\r?\n/).flatMap(l => wrapLine(l, fit));
-      if (lines.length <= rows) break;
+      if (lines.length <= rows || p + 1 >= pages.length) break;   // fits, or the last page: fitted into its box
       pages[p].material[k] = lines.slice(0, rows).join('\n');
       const rest = lines.slice(rows).join('\n');
       p++;
-      if (p >= pages.length) {
-        if (pages.length >= MAX_PAGES) { pages[p - 1].material[k] = lines.join(' '); break; }   // out of room: fall back to cramming it, as before
-        pages.push(makeContinuationPage(pages[p - 1]));
-      }
       pages[p].material[k] = rest;
       continued.add(p + ':' + k);
     }
@@ -436,7 +464,7 @@ function fillOqcSheet(sheet, d, itemList, ctx, textBoxes = false) {
     set('AS3', { text: String(d.checkDate).replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$1.$2.$3'), size: 10, font: 'Times New Roman' });
   }
   // Info row
-  set('A7', d.customer); set('I7', d.partNo); set('U7', d.lot);
+  set('A7', d.customer); sheet = partNoCell(sheet, ctx, 'I7', d.partNo); set('U7', d.lot);
   set('AB7', asNum(d.qty)); set('AI7', asNum(d.spot)); set('AP7', d.probability);
   // 1) Material check: each material's result, and its text one line per row
   // (records saved before the per-material results have one 'Material check' result for all four)
@@ -447,7 +475,7 @@ function fillOqcSheet(sheet, d, itemList, ctx, textBoxes = false) {
     if (String((d.material || {})[k] || '') === '/') continue;
     if (textBoxes) continue;
     const lines = String((d.material || {})[k] || '').split(/\r?\n/).flatMap(l => wrapLine(l, ctx.matWidth));
-    if (lines.length > rows.length) lines.splice(rows.length - 1, lines.length - rows.length + 1, lines.slice(rows.length - 1).join(' '));
+    if (lines.length > rows.length) { sheet = fitMaterialBox(sheet, ctx, k, rows, d.material[k]); continue; }   // too many lines: smaller, in one box
     // every line takes the font of the first line (the lower rows of a box are set smaller in the template), but keeps
     // its own borders: the last row carries the box's bottom (double) line, which copying the first row's whole style erased
     const first = styleOf(sheet, `C${rows[0]}`);
@@ -478,8 +506,8 @@ function fillOqcSheet(sheet, d, itemList, ctx, textBoxes = false) {
   };
   [LEFT, RIGHT].forEach((side, t) => {
     const res = (d.lengthResults || [])[t] || '';
-    // ④⑤ not used (their results are "/"): one diagonal line over the whole ④⑤ block, as on the page
-    const slash = Array.isArray(res) && res[3] === '/' && res[4] === '/';
+    // Columns not used (Sample, their results are "/"): one diagonal line over the whole block, as on the page
+    const used = usedSamples(d, res);
     const posWidth = colsWidth(sheet, side.pos);
     for (let i = 0; i < ROWS; i++) {
       const l = byNo.get(t * ROWS + i + 1);
@@ -493,7 +521,7 @@ function fillOqcSheet(sheet, d, itemList, ctx, textBoxes = false) {
     // ④⑤ "/": the columns and rows stay as they are; the line is a shape over them (see addMaterialLines)
     // Result row: one result under each sample ① .. ⑤ (records saved before that have one result for the whole table)
     side.samples.forEach(([c1, c2]) => centerBox(c1, c2, RESULT_ROW));
-    if (Array.isArray(res)) side.samples.forEach(([c1], k) => set(`${c1}${RESULT_ROW}`, slash && k >= 3 || !res[k] ? '' : { text: String(res[k]), size: ctx.opt.pdfResFont, font: 'Times New Roman' }));   // every result the same size   // ④⑤ "/": the line crosses the Result row instead of a "/" text
+    if (Array.isArray(res)) side.samples.forEach(([c1], k) => set(`${c1}${RESULT_ROW}`, k >= used || !res[k] ? '' : { text: String(res[k]), size: ctx.opt.pdfResFont, font: 'Times New Roman' }));   // every result the same size   // ④⑤ "/": the line crosses the Result row instead of a "/" text
     else set(`${side.samples[0][0]}${RESULT_ROW}`, res);
   });
   // Footer: remarks, total determination, checked by, inspector
@@ -595,13 +623,13 @@ function addMaterialLines(drawing, d, itemList = []) {
   itemList.forEach(([, en], i) => {
     if (ITEM_ROWS[i] && (d.items || {})[en] === '/') anchors.push(redLine(930 + i, `Not used item ${i + 1}`, `AT${ITEM_ROWS[i]}:AV${ITEM_ROWS[i] + 1}`));
   });
-  // Length Check ④⑤ not used ("/" results): one thin black line over the whole ④⑤ block (no thin diagonal under it)
+  // Length Check columns not used (Sample: "/" results after the 1 / 2 / 3 / 4 measured): one thin black line over the whole block
   [LEFT, RIGHT].forEach((side, t) => {
-    const res = (d.lengthResults || [])[t];
-    if (!(Array.isArray(res) && res[3] === '/' && res[4] === '/')) return;
+    const used = usedSamples(d, (d.lengthResults || [])[t]);
+    if (used >= 5) return;
     // a table with no length positions at all (usually the right one) gets no line
     if (!(d.lengths || []).some(l => { const n = Number(l.no); return n > t * ROWS && n <= (t + 1) * ROWS; })) return;
-    drawing = showRedLine(drawing, anchors, `LengthLine${t + 1}`, 920 + t, `Not used length ${t + 1}`, `${side.samples[3][0]}${FIRST_LEN_ROW}:${side.samples[4][1]}${RESULT_ROW}`);
+    drawing = showRedLine(drawing, anchors, `LengthLine${t + 1}`, 920 + t, `Not used length ${t + 1}`, `${side.samples[used][0]}${FIRST_LEN_ROW}:${side.samples[4][1]}${RESULT_ROW}`);
   });
   // Length Check with no more length positions: one thin line over the empty rows at the end of each table
   const used = new Set((d.lengths || []).map(l => Number(l.no)));
@@ -610,11 +638,17 @@ function addMaterialLines(drawing, d, itemList = []) {
     while (first > 0 && !used.has(t * ROWS + first)) first--;   // first = number of rows up to the last used one
     if (first >= ROWS) return;
     if (first === 0 && t > 0) return;   // the right table has no data at all: no line over it, only the left table's line
-    // Sample (④⑤ not used, already struck out by their own line): this line covers ① .. ③ only, so the two don't cross
-    const res = (d.lengthResults || [])[t], last = Array.isArray(res) && res[3] === '/' && res[4] === '/' ? 2 : 4;
+    // Sample (the unused columns are already struck out by their own line): this line covers the measured ones only, so the two don't cross
+    const last = usedSamples(d, (d.lengthResults || [])[t]) - 1;
     anchors.push(redLine(940 + t, `No more length ${t + 1}`, `${side.samples[0][0]}${FIRST_LEN_ROW + first}:${side.samples[last][1]}${FIRST_LEN_ROW + ROWS - 1}`));
   });
   return anchors.length ? drawing.replace('</xdr:wsDr>', anchors.join('') + '</xdr:wsDr>') : drawing;
+}
+// How many sample columns of a Length Check table are measured: 5, or with Sample the 1 / 2 / 3 / 4 chosen on the page
+// (sampleCount). Records saved before the count was added had ①②③ only, seen from their ④⑤ results being "/".
+function usedSamples(d, res) {
+  if (d.sample && [1, 2, 3, 4].includes(Number(d.sampleCount))) return Number(d.sampleCount);
+  return Array.isArray(res) && res[3] === '/' && res[4] === '/' ? 3 : 5;
 }
 // The template carries a hidden red line per place (named like "WireResultLine", "LengthLine1"): it is made visible; a template
 // without it gets a new line shape (pushed to anchors)
@@ -647,7 +681,8 @@ const hasShape = (xml, names) => names.some(name =>
 // Replace one text box's text, one paragraph per line, laid out like the sample text in the template:
 // blank (spaces-only) lines at the top are kept as they are, and every line takes the first sample line's
 // paragraph and font properties and its leading spaces (the indent).
-function fillTextBox(xml, names, text) {
+// scale < 1: the text is set that much smaller than the template's (more lines than the box holds, see textBoxScale)
+function fillTextBox(xml, names, text, scale = 1) {
   const anchors = /<xdr:(twoCellAnchor|oneCellAnchor|absoluteAnchor)\b[\s\S]*?<\/xdr:\1>/g;
   const tag = name => new RegExp(`<a:${name}\\b[^>]*/>|<a:${name}\\b[^>]*>[\\s\\S]*?</a:${name}>`);
   return xml.replace(anchors, a => {
@@ -660,8 +695,12 @@ function fillTextBox(xml, names, text) {
       while (keep < paras.length - 1 && !textOf(paras[keep]).trim()) keep++;
       const sample = paras[keep] || '';
       const pPr = (sample.match(tag('pPr')) || [''])[0];
-      const rPr = (sample.match(tag('rPr')) || [])[0]
+      let rPr = (sample.match(tag('rPr')) || [])[0]
         || (sample.match(tag('endParaRPr')) || [''])[0].replace(/endParaRPr/g, 'rPr');
+      if (scale < 1) {   // sz is in 1/100 pt; a run without one is 11pt
+        const sz = v => ` sz="${Math.max(MIN_FIT_FONT * 100, Math.floor(v * scale / 50) * 50)}"`;
+        rPr = !rPr ? `<a:rPr lang="en-US"${sz(1100)}/>` : /\bsz="\d+"/.test(rPr) ? rPr.replace(/\ssz="(\d+)"/, (m, v) => sz(+v)) : rPr.replace(/^<a:rPr\b/, m => m + sz(1100));
+      }
       const indent = (textOf(sample).match(/^ */) || [''])[0];
       const lines = String(text || '').split(/\r?\n/).map(line =>
         line.trim() ? `<a:p>${pPr}<a:r>${rPr}<a:t>${xmlText(indent + line)}</a:t></a:r></a:p>` : `<a:p>${pPr}</a:p>`);
@@ -672,7 +711,7 @@ function fillTextBox(xml, names, text) {
 
 function fillSpecSheet(sheet, d, ctx) {
   sheet = setCell(sheet, 'A7', d.customer);
-  sheet = setCell(sheet, 'I7', d.partNo);
+  sheet = partNoCell(sheet, ctx, 'I7', d.partNo);
   const byNo = new Map((d.lengths || []).map(l => [Number(l.no), l]));
   [LEFT, RIGHT].forEach((side, t) => {
     for (let i = 0; i < ROWS; i++) {
@@ -839,7 +878,9 @@ async function buildOqcWorkbook(pages, itemList, kind = 'oqc', pdfOptions = {}) 
     const buf = await buildSheetWorkbook(TEMPLATES.spec, pages, (sheet, d, drawing, ctx) => {
       for (const [k, names] of Object.entries(SPEC_TEXTBOX)) {
         const m = (d.material || {})[k] || '', text = m === '/' ? '' : m;   // "/" is drawn as a line instead
-        if (hasShape(drawing, names)) drawing = fillTextBox(drawing, names, text);
+        // more lines than the box holds (the record's last page, see splitMaterialOverflow): smaller, so they all fit
+        const n = text ? text.split(/\r?\n/).flatMap(l => wrapLine(l, ctx.matWidth)).length : 0, rows = MATERIAL_ROWS[k].length;
+        if (hasShape(drawing, names)) drawing = fillTextBox(drawing, names, text, n > rows ? rows / n : 1);
         else sheet = setCell(sheet, MATERIAL[k].split(':')[0], text);
       }
       return { sheet: fillOqcSheet(sheet, d, itemList, ctx, true), drawing: addMaterialLines(drawing, d, itemList) };
