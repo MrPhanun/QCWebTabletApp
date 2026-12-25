@@ -22,13 +22,15 @@ function loadZxing() {
   })).catch(err => { zxingReady = null; throw err; });
 }
 
-// Barcode texts found in a video frame or picture, scaled down to at most `max` pixels
+// Barcode texts found in a video frame or picture, scaled down to at most `max` pixels.
+// band: read only that part of the height (fractions 0-1), e.g. the strip behind the green frame
 const scanCanvas = document.createElement('canvas');
-async function readCodes(src, w, h, max) {
-  const k = Math.min(1, max / Math.max(w, h));
-  scanCanvas.width = Math.round(w * k); scanCanvas.height = Math.round(h * k);
+async function readCodes(src, w, h, max, band = [0, 1]) {
+  const sy = Math.round(h * band[0]), sh = Math.round(h * (band[1] - band[0]));
+  const k = Math.min(1, max / Math.max(w, sh));
+  scanCanvas.width = Math.round(w * k); scanCanvas.height = Math.round(sh * k);
   const ctx = scanCanvas.getContext('2d', { willReadFrequently: true });
-  ctx.drawImage(src, 0, 0, scanCanvas.width, scanCanvas.height);
+  ctx.drawImage(src, 0, sy, w, sh, 0, 0, scanCanvas.width, scanCanvas.height);
   const found = await ZXingWASM.readBarcodes(ctx.getImageData(0, 0, scanCanvas.width, scanCanvas.height), { maxNumberOfSymbols: 20 });
   return found.map(r => r.text.trim()).filter(Boolean);
 }
@@ -115,9 +117,10 @@ function scanWithCamera() {
         q('.cam-view').hidden = false;
         await Promise.all([video.play(), loadZxing()]);
         say(t('cam.aim'));
-        while (!done) {
+        for (let n = 0; !done; n++) {
           if (video.videoWidth) {
-            const codes = await readCodes(video, video.videoWidth, video.videoHeight, 1600);
+            // mostly the band around the green frame, in full detail; every 4th try the whole picture
+            const codes = await readCodes(video, video.videoWidth, video.videoHeight, 1920, n % 4 === 3 ? [0, 1] : [0.25, 0.75]);
             const code = codes.find(c => LABEL_CODE.test(c));
             if (code) return close(code);
             // another barcode is in view: say so and keep looking for the label's own

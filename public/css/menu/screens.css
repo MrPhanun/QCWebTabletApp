@@ -429,6 +429,7 @@ table.data.frz td.empty-row { position: static; min-width: 0; max-width: none; b
 .dlg.cam-dlg { width: min(100%, 520px); }
 .cam-view { position: relative; margin: 10px 0 12px; border-radius: 20px; overflow: hidden; background: #052e22; }
 .cam-view video { display: block; width: 100%; height: min(56vh, 380px); object-fit: contain; }
-.cam-frame { position: absolute; inset: 22% 8%; border: 3px solid #34d399; border-radius: 16px; }
+/* a wide, short strip like the label barcode; barcode-camera.js reads mostly this band of the picture */
+.cam-frame { position: absolute; inset: 40% 8%; border: 3px solid #34d399; border-radius: 10px; box-shadow: 0 0 0 100vmax rgba(0,0,0,.28); }
 @media (prefers-reduced-motion: reduce) { .cam-pop { animation: none; } }
 @media print { .cam-pop { display: none !important; } }

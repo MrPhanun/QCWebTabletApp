@@ -1,1 +1,2 @@
-[production] listening on 0.0.0.0:6001 -> http://192.168.1.22:6001
+[production] listening on 0.0.0.0:6001 -> https://192.168.1.22:6001 (http is sent there)
+[production] https -> https://192.168.1.22:6010

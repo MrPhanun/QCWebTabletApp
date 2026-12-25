@@ -4,7 +4,8 @@
   "bindHost": "0.0.0.0",
   "port": 6001,
   "httpsPort": 6010,
-  "apiBaseUrl": "http://192.168.1.22:6001/api",
+  "httpsMain": true,
+  "apiBaseUrl": "https://192.168.1.22:6001/api",
   "showEnvBadge": false,
   "cache": true,
   "database": {

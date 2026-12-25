@@ -3,6 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
+const net = require('net');
 const https = require('https');
 const { config, PORT } = require('./server/config');
 const { sendJson } = require('./server/http');
@@ -61,15 +62,37 @@ async function handle(req, res) {
 }
 
 const bindHost = config.bindHost || config.host;
-http.createServer(handle).listen(PORT, bindHost, () => console.log(`[${config.name}] listening on ${bindHost}:${PORT} -> http://${config.host}:${PORT}`));
+let tls = null;
+try { tls = { key: fs.readFileSync(path.join(__dirname, 'certs', 'qc.key')), cert: fs.readFileSync(path.join(__dirname, 'certs', 'qc.crt')) }; }
+catch (err) { if (config.httpsPort || config.httpsMain) console.error(`https is off, run make-cert.bat (${err.message})`); }
 
-// The same app on https: phones allow the live camera (Scan barcode) only there. The certificate comes from make-cert.bat;
-// without it, or when the port is taken, the http address keeps working on its own.
-if (config.httpsPort) {
-  const cert = f => fs.readFileSync(path.join(__dirname, 'certs', f));
-  try {
-    https.createServer({ key: cert('qc.key'), cert: cert('qc.crt') }, handle)
-      .on('error', err => console.error(`https on port ${config.httpsPort} failed: ${err.message}`))
-      .listen(config.httpsPort, bindHost, () => console.log(`[${config.name}] https -> https://${config.host}:${config.httpsPort}`));
-  } catch (err) { console.error(`https is off, run make-cert.bat (${err.message})`); }
+if (config.httpsMain && tls) {
+  // The main port speaks both: https serves the app, and a plain http request is sent to the same address on https.
+  // Browsers allow the live camera (Scan barcode reads the label by itself) only on https.
+  const secure = https.createServer(tls, handle);
+  const toHttps = http.createServer((req, res) => {
+    const host = (req.headers.host || `${config.host}:${PORT}`).replace(/:\d+$/, '');
+    res.writeHead(req.method === 'GET' || req.method === 'HEAD' ? 302 : 307, { Location: `https://${host}:${PORT}${req.url}` });
+    res.end();
+  });
+  net.createServer(sock => {
+    sock.on('error', () => {});
+    // the first byte of a TLS handshake is 22
+    sock.once('data', buf => {
+      sock.pause();
+      sock.unshift(buf);
+      (buf[0] === 22 ? secure : toHttps).emit('connection', sock);
+      process.nextTick(() => sock.resume());
+    });
+  }).listen(PORT, bindHost, () => console.log(`[${config.name}] listening on ${bindHost}:${PORT} -> https://${config.host}:${PORT} (http is sent there)`));
+} else {
+  http.createServer(handle).listen(PORT, bindHost, () => console.log(`[${config.name}] listening on ${bindHost}:${PORT} -> http://${config.host}:${PORT}`));
+}
+
+// The same app on a second, https-only port (the main port may already be https, see httpsMain).
+// Without a certificate, or when the port is taken, the main address keeps working on its own.
+if (config.httpsPort && tls) {
+  https.createServer(tls, handle)
+    .on('error', err => console.error(`https on port ${config.httpsPort} failed: ${err.message}`))
+    .listen(config.httpsPort, bindHost, () => console.log(`[${config.name}] https -> https://${config.host}:${config.httpsPort}`));
 }
