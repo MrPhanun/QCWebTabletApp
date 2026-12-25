@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QC Dept App</title>
+<link rel="icon" href="/favicon.ico?v=2" type="image/x-icon">
+<!-- Opened on plain http (see server.js): when this device already trusts the company certificate it moves on to
+     the https address at once; otherwise it shows the few steps to install it once on this device
+     (a web page cannot install it or open the system's install screen, the browser does not allow it). -->
+<style>
+  :root { --g: #059669; --ink: #0f172a; --soft: #475569; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; font: 16px/1.6 "Noto Sans Khmer", "Plus Jakarta Sans", system-ui, sans-serif; color: var(--ink);
+         background: linear-gradient(160deg, #ecfdf5, #f8fafc 55%); display: grid; place-items: center; padding: 20px; }
+  .card { width: min(100%, 560px); background: #fff; border-radius: 22px; padding: 26px; box-shadow: 0 20px 50px rgba(5,150,105,.12); }
+  .wait { text-align: center; color: var(--soft); }
+  h1 { margin: 0 0 4px; font-size: 21px; }
+  .sub { margin: 0 0 16px; color: var(--soft); font-size: 14px; }
+  .btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 14px; border: 0; border-radius: 14px;
+         font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+  .go { background: var(--g); color: #fff; margin-top: 18px; }
+  .ghost { background: #f1f5f9; color: var(--ink); margin-top: 10px; font-weight: 600; font-size: 14px; }
+  ol.steps { list-style: none; counter-reset: s; margin: 0; padding: 0; }
+  ol.steps li { counter-increment: s; position: relative; padding: 12px 14px 12px 56px; margin: 8px 0; border-radius: 16px; background: #f8fafc; }
+  ol.steps li::before { content: counter(s); position: absolute; left: 14px; top: 12px; width: 30px; height: 30px; border-radius: 50%;
+         display: grid; place-items: center; background: var(--g); color: #fff; font-weight: 700; }
+  .km { display: block; color: var(--soft); font-size: 14px; }
+  b { color: var(--g); }
+  .again { color: var(--g); font-weight: 700; }
+  .cmd { display: block; margin: 8px 0 0; padding: 10px 12px; border-radius: 10px; background: #0f172a; color: #a7f3d0; font: 12px/1.5 Consolas, monospace; word-break: break-all; user-select: all; }
+  .copy { margin-top: 10px; padding: 11px; }
+  details { margin-top: 14px; color: var(--soft); font-size: 14px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<p class="wait" id="wait">…</p>
+
+<main class="card" id="how" hidden>
+  <h1>ដំឡើងវិញ្ញាបនបត្រម្តង • Install the certificate once</h1>
+  <p class="sub">តែម្តងលើឧបករណ៍នីមួយៗ • Only once on each device, then no more warnings.</p>
+
+  <!-- Windows PC: one command (Win + R) that downloads the certificate and adds it for this Windows user -->
+  <ol class="steps" data-dev="pc" hidden>
+    <li>Press <b>Copy</b>.<span class="km">ចុច Copy។</span>
+      <code class="cmd" id="cmd"></code>
+      <button class="btn go copy" id="copy" type="button">📋 Copy • ចម្លង</button></li>
+    <li>Press <b>Windows key + R</b>, then <b>Ctrl + V</b> and <b>Enter</b>.<span class="km">ចុច Windows + R បន្ទាប់មក Ctrl + V និង Enter។</span></li>
+    <li>Windows asks once: press <b>Yes</b>. The app opens by itself.<span class="km">Windows សួរម្តង៖ ចុច Yes។ កម្មវិធីនឹងបើកដោយខ្លួនឯង។</span></li>
+  </ol>
+
+  <!-- Huawei / Android tablet -->
+  <ol class="steps" data-dev="tab" hidden>
+    <li>The certificate is downloading to <b>Downloads</b>.
+      <span class="km">វិញ្ញាបនបត្រកំពុងទាញយកទៅ Downloads។</span>
+      <a class="again" href="/MCA-QC-Certificate.crt" download>⬇ Download again • ទាញយកម្តងទៀត</a></li>
+    <li>Open <b>Settings</b>, search <b>certificate</b>, open <b>Install certificates</b> (or Install from storage).
+      <span class="km">បើក Settings ស្វែងរក «certificate» ហើយបើក Install certificates។</span></li>
+    <li><b>CA certificate</b> › <b>Install anyway</b> › pick <b>MCA-QC-Certificate.crt</b></li>
+    <li>Come back here. The app opens by itself.<span class="km">ត្រឡប់មកទីនេះវិញ។ កម្មវិធីនឹងបើកដោយខ្លួនឯង។</span></li>
+  </ol>
+
+  <!-- iPad / iPhone -->
+  <ol class="steps" data-dev="ios" hidden>
+    <li>Tap <b>Allow</b> to download the profile.
+      <a class="again" href="/MCA-QC-Certificate.crt">⬇ Download again • ទាញយកម្តងទៀត</a></li>
+    <li><b>Settings</b> › <b>Profile Downloaded</b> › <b>Install</b></li>
+    <li><b>Settings</b> › General › About › <b>Certificate Trust Settings</b> › turn on <b>MCA Cambodia QC Root</b></li>
+    <li>Come back here. The app opens by itself.</li>
+  </ol>
+
+  <button class="btn go" id="done" type="button">✓ រួចហើយ បើកកម្មវិធី • Done, open the app</button>
+  <details>
+    <summary>Other device • ឧបករណ៍ផ្សេង</summary>
+    <p><a href="#" data-show="pc">Windows PC</a> · <a href="#" data-show="tab">Huawei / Android</a> · <a href="#" data-show="ios">iPad / iPhone</a></p>
+    <a class="btn ghost" id="anyway">Open without it (the browser will warn) • បើកដោយគ្មានវា</a>
+  </details>
+</main>
+
+<script>
+  const base = `https://${location.hostname}:${location.port || 443}`;
+  // the page the device asked for on http
+  const next = new URLSearchParams(location.search).get('next') || '/';
+  const target = base + (next.startsWith('/') ? next : '/');
+  document.getElementById('anyway').href = target;
+
+  const ua = navigator.userAgent;
+  const ios = /iPad|iPhone/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const dev = ios ? 'ios' : /Android|HarmonyOS|HUAWEI|Mobile/i.test(ua) ? 'tab' : 'pc';
+  const pick = d => document.querySelectorAll('[data-dev]').forEach(el => { el.hidden = el.dataset.dev !== d; });
+  document.querySelectorAll('[data-show]').forEach(a => a.onclick = e => { e.preventDefault(); pick(a.dataset.show); });
+
+  // Win + R command: download the certificate and add it to this user's trusted roots (Windows asks Yes once)
+  const cmd = `powershell -NoProfile -Command "iwr http://${location.host}/MCA-QC-Certificate.crt -UseBasicParsing -OutFile $env:TEMP\\qc.crt; certutil -user -addstore Root $env:TEMP\\qc.crt"`;
+  document.getElementById('cmd').textContent = cmd;
+  document.getElementById('copy').onclick = () => {
+    // navigator.clipboard needs https, so copy through a hidden text box (works on http too)
+    const t = document.createElement('textarea');
+    t.value = cmd; t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove();
+    document.getElementById('copy').textContent = '✓ Copied • បានចម្លង';
+  };
+
+  // A script from the https address loads only when this device trusts the certificate (no warning shown for it)
+  function trusted() {
+    return new Promise(ok => {
+      const s = document.createElement('script');
+      s.src = `${base}/config.js?probe=${Date.now()}`;
+      s.onload = () => { s.remove(); ok(true); };
+      s.onerror = () => { s.remove(); ok(false); };
+      document.head.appendChild(s);
+    });
+  }
+  function download() {
+    if (ios) return location.assign('/MCA-QC-Certificate.crt');   // Safari asks to allow the profile
+    const a = document.createElement('a');
+    a.href = '/MCA-QC-Certificate.crt'; a.download = 'MCA-QC-Certificate.crt';
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  function show() {
+    document.getElementById('wait').hidden = true;
+    document.getElementById('how').hidden = false;
+    pick(dev);
+    // tablets / iPads: download once per visit by itself (PCs use the command instead)
+    if (dev === 'pc' || location.protocol !== 'http:') return;
+    try { if (sessionStorage.getItem('qcCertDl')) return; sessionStorage.setItem('qcCertDl', '1'); } catch {}
+    download();
+  }
+  if (location.protocol === 'https:') show();
+  else trusted().then(ok => ok ? location.replace(target) : show());
+
+  // Back from Settings or the Yes window: check again by itself, so no button press is needed
+  // (focus: on a PC the browser stays visible behind the Win + R box and the Yes window)
+  const recheck = async () => { if (location.protocol === 'http:' && document.visibilityState === 'visible' && await trusted()) location.replace(target); };
+  document.addEventListener('visibilitychange', recheck);
+  window.addEventListener('focus', recheck);
+  document.getElementById('done').onclick = async () => {
+    if (await trusted()) return location.replace(target);
+    alert('ឧបករណ៍នេះមិនទាន់ទុកចិត្តវិញ្ញាបនបត្រនៅឡើយទេ។ សូមបិទ ហើយបើកកម្មវិធីរុករកម្តងទៀត។\nThis device does not trust the certificate yet. Close and reopen the browser, then try again.');
+  };
+</script>
+</body>
+</html>

@@ -19,10 +19,20 @@ const { handleSpec } = require('./server/routes/spec');
 const { handleOqcRecords, handleOqcSpec, handleOqcLabel } = require('./server/routes/oqc');
 const { handleSampling, handleSamplingLookup } = require('./server/routes/sampling');
 
+const CA_FILE = '/MCA-QC-Certificate.crt';
+
 async function handle(req, res) {
   const urlPath = req.url.split('?')[0];
 
   if (urlPath === '/config.js') return serveConfigJs(res);
+  // The company certificate (make-cert.bat): installed once on each device so the https address never warns (cert.html)
+  if (urlPath === CA_FILE) {
+    try {
+      const ca = fs.readFileSync(path.join(__dirname, 'certs', 'qc-ca.crt'));
+      res.writeHead(200, { 'Content-Type': 'application/x-x509-ca-cert', 'Content-Disposition': `attachment; filename="${CA_FILE.slice(1)}"`, 'Cache-Control': 'no-store' });
+      return res.end(ca);
+    } catch { res.writeHead(404); return res.end('Not found'); }
+  }
 
   // API
   if (urlPath === '/api/login' && req.method === 'POST') return handleLogin(req, res);
@@ -71,6 +81,14 @@ if (config.httpsMain && tls) {
   // Browsers allow the live camera (Scan barcode reads the label by itself) only on https.
   const secure = https.createServer(tls, handle);
   const toHttps = http.createServer((req, res) => {
+    const urlPath = req.url.split('?')[0];
+    // these work on plain http: the certificate page and file, so a device that does not trust it yet sees no warning
+    if (urlPath === '/cert.html' || urlPath === CA_FILE || urlPath === '/favicon.ico') return handle(req, res);
+    // a page: cert.html moves on to https at once when the device trusts the certificate, else shows how to install it
+    if (req.method === 'GET' && /text\/html/.test(req.headers.accept || '')) {
+      res.writeHead(302, { Location: '/cert.html?next=' + encodeURIComponent(req.url) });
+      return res.end();
+    }
     const host = (req.headers.host || `${config.host}:${PORT}`).replace(/:\d+$/, '');
     res.writeHead(req.method === 'GET' || req.method === 'HEAD' ? 302 : 307, { Location: `https://${host}:${PORT}${req.url}` });
     res.end();
